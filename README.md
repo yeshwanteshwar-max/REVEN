@@ -1,5 +1,9 @@
 # RAVEN — Road Awareness, Vision Estimation & Navigation
 
+## Version 2 source archive
+
+Download the current Version 2 source snapshot as a ZIP from the active development branch: [Download RAVEN v2](https://github.com/yeshwanteshwar-max/REVEN/archive/refs/heads/arena/00c1ba21-reven.zip). This archive contains the tracked project source and documentation; it does not include Git history, local environments, or generated model artifacts.
+
 RAVEN v1 is a perception prototype for recorded road video and live cameras. It uses NVIDIA SegFormer-B0 Cityscapes for semantic segmentation, then estimates a road corridor from the model's **road** class. The corridor edges are physical semantic road boundaries, not painted lane markings. Pixel widths are not metric measurements. This is not a certified autonomous-driving system and sends no vehicle controls.
 
 ## Environment and installation

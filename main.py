@@ -5,13 +5,14 @@ import time
 from pathlib import Path
 import cv2
 from raven.capture import VideoCapture
-from raven.segmentation import SegFormerSegmenter
+from raven.segmentation import SegFormerSegmenter, MODEL_ID
 from raven.pipeline import RavenPipeline
 from raven.visualization import dashboard, save_snapshot
 
 def main():
     parser=argparse.ArgumentParser(description="RAVEN road perception prototype")
     parser.add_argument("--source",default="0"); parser.add_argument("--device",choices=["auto","cpu","cuda"],default="auto")
+    parser.add_argument("--model-id",default=MODEL_ID,help="Hugging Face model ID or local candidate checkpoint directory")
     parser.add_argument("--width",type=int,default=1280); parser.add_argument("--height",type=int,default=720)
     parser.add_argument("--save",action="store_true"); parser.add_argument("--no-display",action="store_true")
     parser.add_argument("--max-frames",type=int); parser.add_argument("--confidence",type=float,default=0.0)
@@ -21,7 +22,7 @@ def main():
     try: capture=VideoCapture(args.source,args.width,args.height)
     except RuntimeError as e: parser.error(str(e))
     try:
-        segmenter=SegFormerSegmenter(args.device,confidence_threshold=args.confidence); pipeline=RavenPipeline(segmenter)
+        segmenter=SegFormerSegmenter(args.device,model_id=args.model_id,confidence_threshold=args.confidence); pipeline=RavenPipeline(segmenter)
     except RuntimeError as e:
         capture.release()
         parser.error(str(e))

@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-COLORS={"road":(40,100,210),"sidewalk":(180,120,40),"person":(0,0,255),"rider":(255,0,255),"car":(0,220,255),"truck":(255,100,0),"bus":(0,150,255),"motorcycle":(255,255,0),"bicycle":(100,255,100),"other":(160,160,160)}
+COLORS={"road":(40,100,210),"sidewalk":(180,120,40),"road_boundary":(255,255,255),"obstacle":(0,0,255),"person":(0,0,255),"rider":(255,0,255),"car":(0,220,255),"truck":(255,100,0),"bus":(0,150,255),"vehicle":(0,220,255),"motorcycle":(255,255,0),"bicycle":(100,255,100),"other":(160,160,160)}
 
 def render(frame,result,show_segmentation=True,show_boundaries=True):
     annotated=frame.copy(); seg=result["segmentation"]

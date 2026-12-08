@@ -4,3 +4,12 @@ confidence_threshold: 0.0
 frame_width: 1280
 frame_height: 720
 minimum_object_area_px: 80
+# Optional locally trained checkpoint. Baseline is used unless --model-id is supplied.
+# Candidate checkpoints are created offline under models/candidates/ and are never auto-promoted.
+# model_id: models/candidates/<version>
+training:
+  base_model: nvidia/segformer-b0-finetuned-cityscapes-1024-1024
+  class_names: [background, drivable_surface, road_boundary, static_obstacle, dynamic_obstacle, person, vehicle]
+  ignore_index: 255
+  require_sequence_disjoint_splits: true
+  automatic_deployment: false

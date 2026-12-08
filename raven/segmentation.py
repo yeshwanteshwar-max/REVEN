@@ -3,7 +3,23 @@ import numpy as np
 from .preprocessing import validate_frame
 
 MODEL_ID = "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
-ALIASES = {"road": ("road",), "sidewalk": ("sidewalk",), "person": ("person",), "rider": ("rider",), "car": ("car",), "truck": ("truck",), "bus": ("bus",), "motorcycle": ("motorcycle",), "bicycle": ("bicycle",)}
+# Many-to-one aliases let the same frame pipeline consume the Cityscapes
+# baseline or an offline RAVEN-finetuned checkpoint. These are semantic masks,
+# not metric range or instance detections.
+ALIASES = {
+    "road": ("road", "drivable_surface", "drivable_area"),
+    "sidewalk": ("sidewalk",),
+    "road_boundary": ("road_boundary", "curb", "curb_boundary"),
+    "obstacle": ("obstacle", "static_obstacle", "dynamic_obstacle"),
+    "person": ("person",),
+    "rider": ("rider",),
+    "car": ("car",),
+    "truck": ("truck",),
+    "bus": ("bus",),
+    "vehicle": ("vehicle",),
+    "motorcycle": ("motorcycle",),
+    "bicycle": ("bicycle",),
+}
 
 class SegFormerSegmenter:
     def __init__(self, device="auto", model_id=MODEL_ID, confidence_threshold=0.0, cache_dir=None):

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "raven-road-perception"
+version = "0.1.0"
+description = "Road awareness and semantic perception prototype"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.5,<3", "torchvision>=0.20,<1", "transformers>=4.45,<6", "opencv-python>=4.10,<5", "numpy>=1.26,<3", "scipy>=1.13,<2", "Pillow>=10,<13", "PyYAML>=6,<7", "pyserial>=3.5,<4"]
+
+[project.scripts]
+raven-hardware-report = "raven_hardware.diagnostics:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+include = ["raven*"]
+exclude = ["tests*"]

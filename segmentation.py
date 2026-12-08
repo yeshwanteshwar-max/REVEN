@@ -1,0 +1,41 @@
+"""SegFormer semantic segmentation with lazy, single-instance model loading."""
+import numpy as np
+from .preprocessing import validate_frame
+
+MODEL_ID = "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
+ALIASES = {"road": ("road",), "sidewalk": ("sidewalk",), "person": ("person",), "rider": ("rider",), "car": ("car",), "truck": ("truck",), "bus": ("bus",), "motorcycle": ("motorcycle",), "bicycle": ("bicycle",)}
+
+class SegFormerSegmenter:
+    def __init__(self, device="auto", model_id=MODEL_ID, confidence_threshold=0.0, cache_dir=None):
+        try:
+            import torch
+            from transformers import SegformerForSemanticSegmentation, SegformerImageProcessor
+        except ImportError as exc: raise RuntimeError("Segmentation dependencies missing. Install requirements.txt in .venv.") from exc
+        if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
+        if device == "cuda" and not torch.cuda.is_available(): raise RuntimeError("CUDA requested but unavailable in this PyTorch installation.")
+        self.torch, self.device, self.threshold = torch, device, float(confidence_threshold)
+        try:
+            from huggingface_hub import snapshot_download
+            try:
+                load_from = snapshot_download(model_id, cache_dir=cache_dir, local_files_only=True)
+            except Exception:
+                load_from = model_id
+            self.processor = SegformerImageProcessor.from_pretrained(load_from, cache_dir=cache_dir)
+            self.model = SegformerForSemanticSegmentation.from_pretrained(load_from, cache_dir=cache_dir).to(device).eval()
+        except Exception as exc: raise RuntimeError(f"Unable to load {model_id}. Check network access or Hugging Face cache: {exc}") from exc
+        self.id2label = {int(k): str(v) for k, v in self.model.config.id2label.items()}
+        self.label_ids = {name: [i for i, label in self.id2label.items() if label.lower() in aliases] for name, aliases in ALIASES.items()}
+    def infer(self, frame):
+        validate_frame(frame)
+        inputs = self.processor(images=frame[:, :, ::-1].copy(), return_tensors="pt").to(self.device)
+        with self.torch.inference_mode():
+            logits = self.model(**inputs).logits
+            probs = self.torch.nn.functional.softmax(logits, dim=1)
+            probs = self.torch.nn.functional.interpolate(probs, size=frame.shape[:2], mode="bilinear", align_corners=False)[0]
+            confidence, labels = probs.max(dim=0)
+        confidence, labels = confidence.cpu().numpy(), labels.cpu().numpy().astype(np.uint8)
+        labels[confidence < self.threshold] = 255
+        semantic = sum(self.label_ids.values(), [])
+        masks = {name: np.isin(labels, ids) & (confidence >= self.threshold) for name, ids in self.label_ids.items()}
+        masks["other"] = (labels != 255) & ~np.isin(labels, semantic)
+        return {"labels": labels, "confidence_map": confidence, "masks": masks, "id2label": self.id2label}

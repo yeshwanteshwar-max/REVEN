@@ -1,0 +1,11 @@
+# Unknown robot limits and geofence deliberately inhibit motion until verified.
+max_linear_velocity_mps: null
+max_angular_velocity_rad_s: null
+min_obstacle_clearance_m: null
+max_localization_std_m: null
+max_sensor_age_sec: 0.5
+min_road_confidence: 0.3
+cautious_road_confidence: 0.6
+cautious_max_linear_velocity_mps: 0.1
+critical_sensors: []
+geofence_polygon_xy_m: []

@@ -1,0 +1,13 @@
+progress: 1.0
+collision: 100.0
+obstacle_proximity: 2.0
+leave_drivable_area: 50.0
+unnecessary_stop: 0.5
+path_deviation: 2.0
+steering_oscillation: 1.0
+acceleration: 0.5
+jerk: 0.5
+localization_uncertainty: 1.0
+unsafe_action: 100.0
+human_intervention: 100.0
+goal_reached: 10.0

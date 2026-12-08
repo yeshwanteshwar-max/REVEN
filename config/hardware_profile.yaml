@@ -1,0 +1,40 @@
+# Unknown means unknown. Populate only from verified robot documentation.
+platform:
+  expected_os: Ubuntu 24.04
+  ros_distribution: jazzy
+robot:
+  base_type: unknown # differential_drive | ackermann | other
+  wheel_diameter_m: null
+  wheel_separation_m: null
+  gear_ratio: null
+cameras:
+  front:
+    enabled: false
+    device_id: null
+    image_topic: /camera/front/image_raw
+    camera_info_topic: /camera/front/camera_info
+    frame_id: camera_front_link
+    calibration_file: null
+sensors:
+  imu:
+    model: null
+    interface: null
+    frame_id: imu_link
+    data_rate_hz: null
+    orientation_convention: null
+  encoders:
+    model: null
+    interface: null
+    ticks_per_revolution: null
+    gear_ratio: null
+    left_wheel_topic: /wheel/left/ticks
+    right_wheel_topic: /wheel/right/ticks
+  ultrasonic:
+    front_left: {model: null, interface: null, frame_id: ultrasonic_front_left_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    front_center_left: {model: null, interface: null, frame_id: ultrasonic_front_center_left_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    front_center_right: {model: null, interface: null, frame_id: ultrasonic_front_center_right_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    front_right: {model: null, interface: null, frame_id: ultrasonic_front_right_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    left_side: {model: null, interface: null, frame_id: ultrasonic_left_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    right_side: {model: null, interface: null, frame_id: ultrasonic_right_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    rear_left: {model: null, interface: null, frame_id: ultrasonic_rear_left_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}
+    rear_right: {model: null, interface: null, frame_id: ultrasonic_rear_right_link, x_m: null, y_m: null, yaw_rad: null, field_of_view_rad: null, min_range_m: null, max_range_m: null, update_rate_hz: null}

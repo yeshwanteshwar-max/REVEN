@@ -90,6 +90,7 @@ class MultiCameraCapture:
         self._stop_event = threading.Event()
         self._captures: dict[str, VideoCapture] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self._reader_owned: set[str] = set()
         self._latest: dict[str, CameraFrame] = {}
         self._sequence = {name: 0 for name in EXPECTED_CAMERAS}
         self._running = {name: False for name in EXPECTED_CAMERAS}
@@ -99,6 +100,10 @@ class MultiCameraCapture:
     def start(self) -> "MultiCameraCapture":
         if self._started:
             return self
+        if any(thread.is_alive() for thread in self._threads.values()):
+            raise RuntimeError("Previous camera readers are still stopping; do not restart this capture manager yet")
+        self._threads.clear()
+        self._reader_owned.clear()
         self._stop_event.clear()
         self._latest.clear()
         self._sequence = {name: 0 for name in EXPECTED_CAMERAS}
@@ -114,46 +119,53 @@ class MultiCameraCapture:
             self._running[name] = True
             thread = threading.Thread(target=self._reader, args=(name,), name=f"raven-camera-{name}", daemon=True)
             self._threads[name] = thread
+            self._reader_owned.add(name)
             thread.start()
         return self
 
     def _reader(self, name: str) -> None:
         failures = 0
         capture = self._captures[name]
-        while not self._stop_event.is_set():
-            try:
-                frame = capture.read()
-            except Exception as exc:  # keep failure isolated to its source
-                frame = None
-                error = str(exc)
-            else:
-                error = "capture returned no frame"
-            if frame is None:
-                failures += 1
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    frame = capture.read()
+                except Exception as exc:  # keep failure isolated to its source
+                    frame = None
+                    error = str(exc)
+                else:
+                    error = "capture returned no frame"
+                if frame is None:
+                    failures += 1
+                    with self._condition:
+                        if failures >= self.max_consecutive_failures:
+                            self._errors[name] = error
+                            self._running[name] = False
+                            self._condition.notify_all()
+                            return
+                    time.sleep(0.02)
+                    continue
+                failures = 0
+                received = time.monotonic()
                 with self._condition:
-                    if failures >= self.max_consecutive_failures:
-                        self._errors[name] = error
-                        self._running[name] = False
-                        self._condition.notify_all()
-                        return
-                time.sleep(0.02)
-                continue
-            failures = 0
-            received = time.monotonic()
+                    self._sequence[name] += 1
+                    self._latest[name] = CameraFrame(name, frame, self._sequence[name], received)
+                    self._condition.notify_all()
+        finally:
+            # OpenCV capture teardown is owned by its reader thread. Releasing a
+            # VideoCapture from another thread while read() is active can crash
+            # some backends (observed on local file-backed multi-reader tests).
+            capture.release()
             with self._condition:
-                self._sequence[name] += 1
-                self._latest[name] = CameraFrame(name, frame, self._sequence[name], received)
+                self._running[name] = False
                 self._condition.notify_all()
-        with self._condition:
-            self._running[name] = False
-            self._condition.notify_all()
 
     def snapshot(self, timeout: float = 0.0, after_sequences: Mapping[str, int] | None = None) -> dict[str, CameraFrame]:
         """Return latest frames, optionally waiting for a new camera update."""
         deadline = time.monotonic() + max(0.0, float(timeout))
         with self._condition:
             def has_update() -> bool:
-                if after_sequences is None:
+                if after_sequences is None or all(after_sequences.get(name, 0) == 0 for name in EXPECTED_CAMERAS):
                     return len(self._latest) == len(EXPECTED_CAMERAS)
                 return any(name in self._latest and self._latest[name].sequence > after_sequences.get(name, 0) for name in EXPECTED_CAMERAS)
             while not has_update() and any(self._running.values()):
@@ -181,19 +193,29 @@ class MultiCameraCapture:
     def release(self) -> None:
         self._stop_event.set()
         with self._condition:
-            for name in self._running:
-                self._running[name] = False
             self._condition.notify_all()
-        for capture in self._captures.values():
-            try:
-                capture.release()
-            except Exception:
-                pass
+        # Captures without a started reader (e.g. partial startup failure) are
+        # still owned here. Active readers release their own OpenCV handles.
+        for name, capture in self._captures.items():
+            thread = self._threads.get(name)
+            if thread is None or thread.ident is None:
+                try:
+                    capture.release()
+                except Exception:
+                    pass
         for thread in self._threads.values():
             if thread.is_alive():
-                thread.join(timeout=1.0)
+                thread.join(timeout=2.0)
+        live_threads = {name: thread for name, thread in self._threads.items() if thread.is_alive()}
+        with self._condition:
+            for name in self._running:
+                self._running[name] = False
+            for name in live_threads:
+                self._errors[name] = "reader did not stop before shutdown timeout"
+            self._condition.notify_all()
+        self._threads = live_threads
+        self._reader_owned = set(live_threads)
         self._captures.clear()
-        self._threads.clear()
         self._started = False
 
     def __enter__(self) -> "MultiCameraCapture":

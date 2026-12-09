@@ -1,3 +1,4 @@
+import threading
 import time
 
 import cv2
@@ -5,6 +6,7 @@ import numpy as np
 import pytest
 import yaml
 
+import raven.multi_camera as multi_camera
 from raven.multi_camera import (
     EXPECTED_CAMERAS,
     CameraFrame,
@@ -60,6 +62,31 @@ def test_four_camera_capture_reads_sources_concurrently_and_releases(tmp_path):
     finally:
         capture.release()
     assert not any(item["running"] for item in capture.status().values())
+
+
+def test_reader_threads_own_video_capture_release(monkeypatch):
+    created = []
+
+    class ThreadOwnedCapture:
+        def __init__(self, source, width, height, backend="auto"):
+            self.release_thread = None
+            created.append(self)
+
+        def read(self):
+            time.sleep(0.002)
+            return np.zeros((4, 4, 3), dtype=np.uint8)
+
+        def release(self):
+            self.release_thread = threading.get_ident()
+
+    monkeypatch.setattr(multi_camera, "VideoCapture", ThreadOwnedCapture)
+    capture = MultiCameraCapture({name: index for index, name in enumerate(EXPECTED_CAMERAS)})
+    main_thread = threading.get_ident()
+    capture.start()
+    capture.snapshot(timeout=1.0)
+    capture.release()
+    assert len(created) == 4
+    assert all(item.release_thread is not None and item.release_thread != main_thread for item in created)
 
 
 def test_observation_bundle_requires_all_four_for_skew_approval():

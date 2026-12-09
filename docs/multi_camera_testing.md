@@ -79,4 +79,4 @@ The per-camera outputs retain their camera identity and are bundled only when fr
 
 ## Architecture constraints
 
-The four camera readers run independently in capture threads. One shared model instance performs inference in batches, avoiding concurrent calls into the same model. Results preserve each camera's view; the displayed dashboard is a visualization, not a fused panoramic image. Physical movement remains disabled by this workflow. Calibration, camera time synchronization, spatial perception validation, and an independent vehicle safety controller are required for any later autonomy integration.
+The four camera readers run independently in capture threads, and each reader thread owns teardown of its own OpenCV handle. One shared model instance performs inference in batches, avoiding concurrent calls into the same model. Results preserve each camera's view; the displayed dashboard is a visualization, not a fused panoramic image. Physical movement remains disabled by this workflow. Calibration, camera time synchronization, spatial perception validation, and an independent vehicle safety controller are required for any later autonomy integration.

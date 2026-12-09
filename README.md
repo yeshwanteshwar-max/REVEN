@@ -207,7 +207,7 @@ Run the suite from the repository root:
 python -m pytest -q
 ```
 
-Tests cover software plumbing, synthetic geometry/frames, safety checks, passive hardware inventory, learning-governance helpers, synthetic segmentation datasets, and four concurrent readers using generated video files. They do not measure model accuracy, validate physical USB/Iriun camera behavior, validate ROS 2/Jazzy, emulate the physical 4WS vehicle, or certify safety. The latest local suite completed with **31 passed**. Actual model training remains unverified because no labeled RAVEN dataset was available.
+Tests cover software plumbing, synthetic geometry/frames, safety checks, passive hardware inventory, learning-governance helpers, synthetic segmentation datasets, and four concurrent readers using generated video files. They do not measure model accuracy, validate physical USB/Iriun camera behavior, validate ROS 2/Jazzy, emulate the physical 4WS vehicle, or certify safety. The latest local suite completed with **32 passed**. Actual model training remains unverified because no labeled RAVEN dataset was available.
 
 ## Repository map
 

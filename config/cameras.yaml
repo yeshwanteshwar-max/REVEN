@@ -1,0 +1,30 @@
+# OpenCV camera sources are examples only. Replace with IDs actually assigned by
+# your operating system. Iriun Webcam appears as one virtual camera source; it
+# does not create four separate views by itself. Four distinct devices/feeds are
+# required, and duplicate sources are rejected by the multi-camera runner.
+image_width: 640
+image_height: 480
+# auto is portable; try dshow/msmf on Windows or v4l2 on Linux if needed.
+backend: auto
+max_host_receive_skew_ms: 100.0
+stale_after_ms: 1000.0
+cameras:
+  front_center:
+    source: 0
+    enabled: true
+  front_left:
+    source: 1
+    enabled: true
+  front_right:
+    source: 2
+    enabled: true
+  rear:
+    source: 3
+    enabled: true
+
+# Deliberately no camera intrinsics/extrinsics are provided here. Populate only
+# from calibration files before attempting geometrical multi-view fusion.
+spatial_fusion:
+  enabled: false
+  calibration_files: []
+  ground_plane_model: null

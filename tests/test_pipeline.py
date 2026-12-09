@@ -12,3 +12,15 @@ def test_pipeline_interface():
     assert {"annotated","road_mask","segmentation","geometry","objects","confidence","latency_ms"}<=result.keys()
     assert result["annotated"].shape==(120,160,3)
     assert result["confidence"]==1.0
+
+
+def test_pipeline_accepts_precomputed_batch_segmentation():
+    class NoInferenceSegmenter:
+        def infer(self, _frame):
+            raise AssertionError("precomputed batch output should bypass another model call")
+
+    frame=np.zeros((120,160,3),np.uint8)
+    segmentation=FakeSegmenter().infer(frame)
+    result=RavenPipeline(NoInferenceSegmenter()).process(frame,segmentation=segmentation,segmentation_latency_ms=12.5)
+    assert result["segmentation"] is segmentation
+    assert result["latency_ms"] >= 12.5

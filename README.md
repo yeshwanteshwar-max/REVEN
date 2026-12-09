@@ -12,7 +12,7 @@
 
 | Area | Current implementation | Important limitation |
 |---|---|---|
-| Camera perception | OpenCV capture; SegFormer-B0 semantic segmentation; road-mask geometry; connected semantic regions; dashboard and video output | Prototype is single-stream. No four-camera synchronization, metric depth, instance tracking, or calibrated world coordinates. |
+| Camera perception | Four concurrent OpenCV readers; shared SegFormer inference in configurable batches; 2×2 dashboard; host-receive timestamp/skew monitoring | Source-preserving semantic bundle only. No hardware clock synchronization, calibrated spatial fusion, metric depth, instance tracking, or vehicle-frame obstacles. |
 | Vision ML | Dataset checks, sequence-disjoint split validation, SegFormer fine-tuning, pixel metrics, dataset fingerprint, versioned candidate artifacts | No labeled RAVEN dataset is included; model training and task accuracy are not established. |
 | Hardware discovery | Passive OS camera/serial inventory; explicit unconfigured health states; fixture-only mock sensor readings | Does not identify a sensor just because a device path exists; does not probe unknown buses or open unknown serial devices. |
 | Safety software | Fail-closed high-level command checks for configured limits, freshness, obstacle clearance, localization, confidence and geofence | Not a hardware E-stop, safety-rated controller, contactor interface, or independent motor-disable path. |
@@ -23,17 +23,21 @@
 
 ```mermaid
 flowchart LR
-  CAM[Recorded video or one OpenCV camera] --> PRE[Preprocessing]
-  PRE --> SEG[SegFormer semantic segmentation]
-  SEG --> GEO[Pixel-space road geometry]
-  SEG --> OBJ[Connected semantic regions]
-  GEO --> VIEW[Dashboard / saved video]
-  OBJ --> VIEW
+  CAM1[Front-center camera] --> CAP[Four independent capture threads]
+  CAM2[Front-left camera] --> CAP
+  CAM3[Front-right camera] --> CAP
+  CAM4[Rear camera] --> CAP
+  CAP --> TS[Host receive timestamps and skew check]
+  TS --> BATCH[Shared SegFormer batch inference]
+  BATCH --> VIEWS[Per-camera semantic predictions]
+  VIEWS --> BUNDLE[Source-preserving observation bundle]
+  BUNDLE --> VIEW[2x2 live dashboard / optional recording]
+  CAL[Validated camera calibration] -. required before spatial fusion .-> SPATIAL[Not implemented / disabled]
   DATA[Human-labeled masks] --> CHECK[Dataset and split validator]
   CHECK --> TRAIN[Offline SegFormer fine-tuning]
   TRAIN --> EVAL[Validation and held-out test metrics]
   EVAL --> CAND[Versioned candidate artifact]
-  CAND -. explicit local review only .-> SEG
+  CAND -. explicit local review only .-> BATCH
   SAFE[Fail-closed software checks] -. not a hardware safety path .-> CMD[High-level command proposal]
 ```
 
@@ -75,21 +79,44 @@ python main.py --source 0 --no-display --max-frames 20
 
 Dashboard controls: **Q/ESC** quit, **P** pause/resume, **S** save a screenshot, **M** toggle semantic overlay, **B** toggle road corridor lines. With `--save`, annotated video and a road-mask video are saved under `output/`; logs and a session summary are written under `output/logs/`.
 
+## Test four cameras at once
+
+The multi-camera viewer uses four separate OpenCV sources, one capture thread per source, and one shared SegFormer model that can batch the latest frames. First check available OpenCV camera indices (this explicitly opens each requested index briefly):
+
+```bash
+python scripts/probe_camera_indices.py --max-index 8
+# On Windows, if needed:
+python scripts/probe_camera_indices.py --max-index 8 --backend dshow
+```
+
+Set four distinct device IDs in `config/cameras.yaml` (the sample `0,1,2,3` values are examples and may not match the host), then run:
+
+```bash
+python scripts/multi_camera_viewer.py --config config/cameras.yaml --device auto
+```
+
+Press **Q/ESC** to quit and **S** to save a dashboard screenshot. Add `--save` to write `output/annotated/four_camera_test.mp4`. Reduce memory use with `--inference-batch-size 1`; default is 4. Detailed Iriun Webcam/USB setup, sync interpretation and troubleshooting are in [`docs/multi_camera_testing.md`](docs/multi_camera_testing.md).
+
+Iriun Webcam is usable only if its desktop receiver exposes a camera source to OpenCV. One Iriun feed is one view, not four; use four distinct feeds/devices, such as one Iriun source and three USB cameras. The application bundles predictions by source and checks **host arrival-time skew**. It does not claim hardware synchronization or spatial fusion: calibration is absent and cross-camera object coordinates are not produced.
+
 ## Perception package map
 
 | File | Responsibility | Inputs / outputs |
 |---|---|---|
 | `raven/capture.py` | Open/release OpenCV video or camera capture | Video/camera source → BGR frames |
+| `raven/multi_camera.py` | Four concurrent readers, latest-frame retention, host timestamp/skew checks, source-preserving observation bundle | Four distinct sources → per-camera timestamped frames and bundle metadata |
 | `raven/preprocessing.py` | Frame checks, optional supplied-calibration undistortion, resizing, color conversion | BGR frame → preprocessed RGB image |
-| `raven/segmentation.py` | Lazy SegFormer model loading and inference | RGB image → semantic labels, confidence map, class masks |
+| `raven/segmentation.py` | Lazy SegFormer model loading and single/batched inference | RGB image(s) → semantic labels, confidence maps, class masks |
 | `raven/geometry.py` | Road-mask cleanup, connected-component choice, pixel-space road edges/center | Road mask → pixel curves, width and heuristic confidence |
 | `raven/object_extraction.py` | Connected semantic regions and bounding boxes | Class masks → image-space regions; not instance detection/tracking |
 | `raven/pipeline.py` | Compose segmentation, geometry, object regions and timing | One frame → structured result dictionary |
 | `raven/visualization.py` | Render overlay and 2x2 dashboard | Frame/result → annotated images |
 | `raven/metrics.py` | Binary mask metrics against supplied labels | Prediction and ground truth → IoU, precision, recall, pixel accuracy |
-| `main.py` | CLI loop, capture lifecycle, display, optional video saving | CLI parameters → perception session |
+| `main.py` | Single-camera CLI loop, capture lifecycle, display, optional video saving | CLI parameters → perception session |
+| `scripts/multi_camera_viewer.py` | Four-camera test UI, batched model calls, source health and optional dashboard recording | `config/cameras.yaml` → live four-view perception test |
+| `scripts/probe_camera_indices.py` | Explicit short camera-open/read probe | Candidate OpenCV indices → working/not-working read report |
 
-Road edges and object boxes are in image pixels. The geometry confidence is heuristic, not a calibrated probability. Monocular RGB does not directly provide metric depth. The existing pipeline does not fuse the four specified cameras or convert pixels into vehicle-frame obstacle positions.
+Road edges and object boxes are in image pixels. The geometry confidence is heuristic, not a calibrated probability. Monocular RGB does not directly provide metric depth. The multi-camera viewer combines timestamped semantic outputs into one source-preserving observation bundle only; it does not fuse pixels/objects into vehicle-frame coordinates.
 
 ## Offline RAVEN vision training
 
@@ -180,13 +207,13 @@ Run the suite from the repository root:
 python -m pytest -q
 ```
 
-Tests cover software plumbing, synthetic geometry/frames, safety checks, passive hardware inventory, learning-governance helpers, and synthetic segmentation dataset validation. They do not measure model accuracy, validate ROS 2/Jazzy, emulate the physical 4WS vehicle, or certify safety. In the development environment used for this v2 update, the suite completed with **27 passed**. Actual model training remains unverified because no labeled RAVEN dataset was available.
+Tests cover software plumbing, synthetic geometry/frames, safety checks, passive hardware inventory, learning-governance helpers, synthetic segmentation datasets, and four concurrent readers using generated video files. They do not measure model accuracy, validate physical USB/Iriun camera behavior, validate ROS 2/Jazzy, emulate the physical 4WS vehicle, or certify safety. The latest local suite completed with **31 passed**. Actual model training remains unverified because no labeled RAVEN dataset was available.
 
 ## Repository map
 
 ```text
-config/                    Runtime, safety, hardware, and training configuration
-raven/                     Camera perception and pixel-space geometry package
+config/                    Runtime, safety, hardware, training, and four-camera configuration
+raven/                     Camera perception, concurrent capture and pixel-space geometry package
 raven_hardware/            Passive inventory, health states, and mock interfaces
 raven_learning/            Experience/governance helpers and offline vision trainer
 raven_safety/              Fail-closed software command supervisor
@@ -196,7 +223,7 @@ scripts/                   Local training entry point
 input/                     Sample image/video inputs
 output/                    Generated outputs (ignored except placeholders)
 datasets/                  User-provided datasets (not bundled)
-docs/                      Architecture, audit, and ML pipeline documentation
+docs/                      Architecture, audit, ML pipeline, and camera-test documentation
 tests/                     Automated tests
 ```
 

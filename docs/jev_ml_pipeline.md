@@ -2,7 +2,7 @@
 
 ## Scope and intentional boundary
 
-This implementation adds **offline supervised semantic segmentation** to the current RAVEN camera prototype. It fine-tunes SegFormer-B0 for a task-specific pixel taxonomy. It does not implement the larger JEV decision engine, PPO/RL, metric depth, camera synchronization, multi-view geometry, or a navigation policy. It cannot command actuators. Semantic class confidence must not grant permission to move; the independent safety supervisor remains authoritative.
+This implementation adds **offline supervised semantic segmentation** to RAVEN and a four-source local camera test harness. It fine-tunes SegFormer-B0 for a task-specific pixel taxonomy and checks host-side frame arrival skew. It does not provide hardware camera-clock synchronization, calibrated multi-view geometry, metric depth, the larger JEV decision engine, PPO/RL, or a navigation policy. It cannot command actuators. Semantic class confidence must not grant permission to move; the independent safety supervisor remains authoritative.
 
 ## Data flow
 
@@ -43,6 +43,6 @@ Before any candidate is used outside offline analysis, perform an independent re
 
 - No labeled RAVEN data is currently checked into this repository; actual training/accuracy is therefore unverified.
 - Training/evaluation require PyTorch, Transformers, NumPy and Pillow. They were not present in the coding environment during this change.
-- The segmentation aliases expose semantic masks in the current prototype. They do not provide instance tracking, 3-D localization, calibrated range, multi-camera fusion, or ROS 2 message output.
+- The four-camera harness provides a source-preserving semantic observation bundle and approximate host receive skew only. It does not provide instance tracking, 3-D localization, calibrated range, geometric cross-camera fusion, or ROS 2 message output.
 - GPU memory and runtime vary. Begin with a small, representative experiment; record environment/package versions in experiment management before comparing candidate scores.
 - This is not the complete JEV decision model and not a substitute for controls engineering or safety validation.
